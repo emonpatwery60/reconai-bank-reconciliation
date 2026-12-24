@@ -1,0 +1,4 @@
+groups,injected,flagged,tp,fp,fn,correct,accuracy,precision,recall,bridge_ok,median_ms,runs,ledger_rows,bank_rows
+100,5,5,5,0,0,100,1.0,1.0,1.0,True,0.124597,5,99,100
+500,25,25,25,0,0,500,1.0,1.0,1.0,True,0.713833,5,495,500
+1000,50,50,50,0,0,1000,1.0,1.0,1.0,True,3.474481,5,990,1000
