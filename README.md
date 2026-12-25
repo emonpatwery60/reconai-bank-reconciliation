@@ -1,57 +1,78 @@
-# ReconAI 3.0 | Financial reconciliation workspace
+# ReconAI 4.0 | Financial reconciliation workspace
 
-Independent educational accounting portfolio project. Created with AI-assisted coding and intended for fictional records only. No bank connection, payment execution, ledger write access, or audit opinion.
+Independent educational accounting portfolio by Emon Patwery, created with AI-assisted coding. Fictional records only. No bank connection, payment execution, ledger write access, or audit opinion.
 
-## Upgrade an existing Version 2 deployment
+**Live demo:** https://reconai-emon.streamlit.app/  
+**Source:** https://github.com/emonpatwery60/reconai-bank-reconciliation
 
-1. Extract the ZIP. In the existing GitHub repository, upload **all root-level files** from the extracted folder in one commit (not the ZIP and not the containing folder). Existing names are replaced. Keep the file paths at the repository root; app.py, benchmark.py, assistant.py, agent.py, reconcile.py and workpaper.py must be siblings. Do not delete working repository files before committing. Streamlit should redeploy automatically.
-2. Optional but recommended: install the included `.streamlit/config.toml` to set a professional light theme and 2 MB upload limit. If GitHub web upload does not show the hidden folder, select Add file > Create new file and type `.streamlit/config.toml` as the name; paste the file contents. If the file already exists, edit it instead. Do not upload `.streamlit/secrets.toml`.
-3. In Streamlit Settings > Secrets, leave existing OPENAI_API_KEY, OPENAI_MODEL and OWNER_AI_CODE private. Set `ENABLE_DEMO_AI = false` during public testing. The public guided assistant, reconciliation, benchmark, recorded AI example and report still work. Reboot if needed.
-4. When privately testing the live AI, set `ENABLE_DEMO_AI = true`, ensure the existing owner access code is at least 16 characters, and open the built-in fictional demo > AI investigator. Enter the private code, ask a question, and inspect Question tool activity. Wait at least ten seconds between requests. Return `ENABLE_DEMO_AI` to false before public sharing for zero visitor API charges.
+## Upgrade your existing website
 
-## Recruiter-facing features
+1. Extract `ReconAI_V4.zip` and open the extracted folder. In the existing GitHub repository on branch `main`, choose **Add file > Upload files**. Upload all regular root-level files together in one commit. In particular, `app.py`, `report_v4.py`, `challenge.py`, `requirements.txt` must be siblings. Do not upload the ZIP itself or wrap the files in a new folder. Keep your existing `.streamlit/config.toml`; the included copy is only for a fresh deployment. Do not upload `.streamlit/secrets.toml`.
+2. Wait for Streamlit to pick up the commit and install the new `xlsxwriter` package. Existing app URL and secrets stay unchanged. If needed, use Manage app > Reboot. The new header should say Portfolio Edition 4.0.
+3. For the safest public portfolio demo, open Streamlit Settings > Secrets and set `ENABLE_DEMO_AI = false`. Keep your existing API key, model and owner password private. All public features work with live AI disabled.
+4. For an owner-only live test, use a private app with `ENABLE_DEMO_AI = true`, enter the existing access code (16+ characters) in AI investigator, and ask a question on the built-in case. Return to false before public sharing. This is optional and may consume credits.
 
-- Built-in training case with 11 reference groups and five exceptions. Ledger movement $1,120; bank movement $2,195; difference $1,075.
-- Synthetic benchmark fixtures of 100, 500 and 1,000 reference groups; generated CSV files and an independently assigned expected-status key.
-- Deterministic matching uses unique shared reference, signed amount and date. Duplicates, missing sides, amount differences and date differences are flagged. Integer cents and movement bridge control are used.
-- Review notes and events last only for the current browser session. No identity verification, persistent audit log or approval authority.
-- Closing balance workpaper for the small case only, using explicitly assumed supporting evidence and $50,000 common opening balance. Both adjusted balances $51,095. Proposed entries are illustrative, not posted.
-- Interactive public assistant answers guided questions with computed results. It is rule-based, not a live language model. The recorded AI example is an excerpt and tool trace from the owner's earlier live test.
-- Owner-only free-form live accounting questions and investigation memo use the fixed built-in fictional case. Tool calls retrieve verified summaries and evidence. Questions are independent; no conversation memory. No uploaded file content is sent to the API.
-- Excel report contains source evidence, review notes, session events, and (small case only) closing workpaper and illustrative journal entries.
+## 60-second recruiter walkthrough
 
-## Testing and benchmarking
+- Overview: $1,120 ledger movement, $2,195 bank movement, $1,075 difference, five exceptions, six exact matches out of 11 groups. The bridge is arithmetic, not evidence of resolution. Gross absolute differences are $1,125.
+- Transactions: filter by classification or search by reference.
+- Review workpaper: choose R008 and inspect the two $650 bank receipts against one book receipt. Save a fictional review note. Reviews are session-local, not a permanent audit log or authorization.
+- Closing balances: under explicitly fictional confirmations and $50,000 common opening balance, both adjusted balances are $51,095. Proposed debit and credit totals are $25 each. No entries are posted.
+- AI investigator: guided public questions use deterministic responses; the recorded prior AI example is an excerpt of the December 23 live tool-call demo, not a new language-model response. Live AI is owner-only and read-only, and uses the built-in case only.
+- Benchmark: run 100, 500 and 1,000 group tests plus five hand-authored accounting edge cases. Expected classifications are set before running the engine. Download measured results.
+- Reports: download a formula-driven Excel workbook. About: architecture, creator and limitations.
 
-Run `python -m unittest discover -v` (19 tests, including mocked API calls, no paid requests) and `python -m py_compile *.py`. Install dependencies first. For a local website: `python -m pip install -r requirements.txt` then `python -m streamlit run app.py`.
+## Formula-driven Excel report
 
-The Benchmark page measures a warm-up plus five timed reconciliation runs per fixture. Median times exclude generation, parsing, exports, AI, network and UI. Seed 42, 5% exception groups, split evenly among five exception classes. Classification accuracy uses exact expected and actual labels; precision and recall measure exception detection. `benchmark_results.csv` contains one local measurement. It is not a guarantee of hosting performance, production accuracy, fraud detection or manual time savings. Larger cases evaluate deterministic matching only, not AI performance. The simple reference-based engine does not handle fuzzy matching, split payments or multi-currency reconciliation.
+Eight worksheets for the small demo; six for other cases. Summary, Reconciliation, Ledger evidence, Bank evidence, Review tracking, Session activity, Closing balance scenario, Proposed journal entries.
 
-## Live AI controls and limits
+Calculated teal cells contain real Excel formulas and cached initial values. Exact-reference matching formulas use `SUMPRODUCT` with `EXACT` to preserve literal text, including leading zeros and wildcard characters. Source dates are genuine Excel dates; currency differences are rounded to cents. The Summary sheet checks the movement bridge and coverage of source rows. The closing-balance case links to summary balances and assumed adjustment cells; journal entries link to the assumed book-side changes, with debit/credit and cash-change checks.
 
-The OpenAI SDK uses the Responses API with read-only function tools. Each owner job is bounded to four model requests, a 1,200 output-token setting per request, and at most 12 tool calls in a response. Process-local gate permits at most 12 jobs per running server process and a 10-second cooldown. Process restart resets the gate; multiple instances may have separate gates. The fixed memo may be cached. These are not a hard spending limit or enterprise authentication. Keep auto-recharge disabled if appropriate and monitor actual usage. For the safest public demonstration set ENABLE_DEMO_AI=false. Never share the key or access code. Only fictional data and non-sensitive questions should be used.
+This is a fixed-range workpaper, not a live Excel agent. Formulas recalculate existing references, dates and amounts when Excel recalculates. The set of reference groups is a snapshot; re-export after adding or removing rows or changing reference identifiers. Guidance, review notes and source row numbers are snapshots. Do not edit illustrative assumptions or journal classifications without reviewing the supporting evidence. User-provided strings are written as text, not formulas or hyperlinks. Initial cached values have been checked against the Python engine; independent recalculation in Microsoft Excel has not been tested in the development environment.
 
-## Manual release checklist (not confirmed yet)
+## Benchmarking and tests
 
-- In an incognito window, confirm the website opens without login.
-- Confirm small case numbers and large case 1,000 groups / 50 exceptions.
-- Run all benchmarks and download benchmark CSV.
-- Review R005, save a note, and confirm the session event.
-- Open Closing balances and confirm both $51,095 under training assumptions.
-- Open Reports, download workbook, verify review note and journal sheet.
-- Open AI investigator, confirm public guided answers and recorded example without password. With live AI disabled no paid buttons should appear. If testing enabled, check a wrong code cannot unlock the buttons and correct code can; use a private app for this test.
-- Ask the live AI a specific question, check evidence and tool activity. Disable live AI again before public sharing.
+Install packages and run locally:
 
-## Files
+```bash
+python -m pip install -r requirements.txt
+python -m unittest discover -v
+python -m py_compile *.py
+python -m streamlit run app.py
+```
 
-- app.py: interface, state and owner gating
-- reconcile.py: input validation, matching and export
-- workpaper.py: fictional closing case, review and extended Excel export
-- benchmark.py: fixtures, ground truth, scoring and timing
-- assistant.py: public guided responses and process-local request gate
-- agent.py: bounded OpenAI tool-calling integration
-- test_reconcile.py, test_workpaper.py, test_v3.py: automated tests
-- benchmark_results.csv: local benchmark results
-- requirements.txt: dependencies
-- .streamlit/config.toml: optional theme / upload config
+26 automated tests passed in the development environment (including mock AI requests, formula/cached-value inspection, text safety and a 1,000-group workbook). Streamlit browser rendering and fresh paid AI requests were not tested locally. The previous Version 3 site and earlier owner-only AI had been deployed by the owner.
 
-Version 3 automated tests passed in the development environment; Streamlit browser rendering and new live API questions have not been tested there. Verify after deployment. The earlier Version 2 live integration was demonstrated by the owner.
+- `benchmark_results.csv`: one measured run, seed 42, 100/500/1,000 reference groups; 5% injected exceptions. All 80 injected exceptions across the three independent fixtures detected, no false positives. Timings are median of five engine-only runs after warm-up; exclude input parsing, Excel export, AI, UI and network.
+- `challenge_results.csv`: five hand-authored edge cases (21 groups, 12 exceptions): repeated amounts and mismatched IDs; split receipts and reference reuse; offsetting errors with zero net difference; duplicate priority and literal wildcard IDs; cutoff and one-cent mismatches. All 21 expected classifications matched. These validate the conservative reference-based policy, not fuzzy matching or automatic split reconciliation.
+- Accuracy compares exact expected labels. Precision and recall concern exception detection. Neither measures live AI accuracy, fraud detection, production performance or manual time savings. Synthetic datasets are not representative of all real-world records.
+
+## Live AI and safety
+
+OpenAI Responses API read-only tools retrieve evidence and a summary. Four model requests max per job; 1,200 output-token setting per request; at most 12 tool calls per response. Owner access code of 16+ characters, process-local allowance of 12 jobs and 10-second cooldown. Restarts reset limits; multiple processes can have separate gates. This is not a hard billing cap or enterprise authentication. Disable live AI before public sharing for zero visitor API charges. Uploaded data never goes to the AI. Do not use real customer, bank or employer records or enter secrets in a question.
+
+## Deployment acceptance checklist
+
+- [ ] Incognito: public app opens and header says 4.0; no login for public demo.
+- [ ] Small demo: six matches, five exceptions, positive $1,075 difference, $1,125 gross differences.
+- [ ] Transactions filter and reference search work; R008 evidence shows two bank rows.
+- [ ] Save a fictional review note; verify session activity.
+- [ ] Closing balance case: both adjusted sides $51,095, journal totals $25 each.
+- [ ] Benchmark: 1,000 groups, 50 exceptions; edge cases: 21/21 classifications, 12 exceptions. Check downloaded CSVs.
+- [ ] Reports: open Excel; click Summary B4 to inspect its formula. Verify cached values and use Excel Calculate Now; confirm formulas recalculate. For an optional edit test, change the R005 bank amount by $1 in a disposable copy and check Summary B4 changes by $1. Do not treat revised illustrative closing assumptions as approved.
+- [ ] AI investigator: public guided answers and recorded demonstration open without password; live AI disabled publicly. Optional private owner test with correct and incorrect codes.
+- [ ] About page and GitHub link work; review name and description before publishing.
+
+## Main files
+
+- `app.py`: Streamlit interface and owner gating
+- `reconcile.py`: input validation and integer-cent matching
+- `workpaper.py`: closing scenario and previous export compatibility
+- `report_v4.py`: new formula-based Excel report
+- `benchmark.py`, `challenge.py`: synthetic and hand-authored validation
+- `assistant.py`, `agent.py`: guided public answers and bounded live owner AI
+- `test_reconcile.py`, `test_workpaper.py`, `test_v3.py`, `test_v4.py`: regression and new tests
+- `requirements.txt`: dependencies, including XlsxWriter for formula exports
+- `.streamlit/config.toml`: existing professional theme
+
+Known limitations: no real bank connection, general-ledger write, fuzzy or split matching, multi-currency, production authorization, permanent audit log, or formal audit opinion. This is a portfolio prototype. The live AI has not been retested in Version 4; public functionality is independent of paid AI.

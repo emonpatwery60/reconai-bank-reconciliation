@@ -5,7 +5,9 @@ from reconcile import SAMPLE_BANK,SAMPLE_LEDGER,read_csv,read_file,reconcile,mon
 from agent import investigate
 from benchmark import SIZES, fixture, run_suite
 from assistant import QUESTIONS, answer, JobGate
-from workpaper import closing_case,CASE,JOURNAL,review_event,export_extended
+from workpaper import closing_case,CASE,JOURNAL,review_event
+from report_v4 import export_workbook
+from challenge import run_challenges
 
 st.set_page_config(page_title='ReconAI | Financial Reconciliation',page_icon='📊',layout='wide',initial_sidebar_state='expanded')
 st.markdown('''<style>
@@ -37,14 +39,28 @@ def demo_ai(model,fingerprint,_key):return investigate(_key,model)
 def source(rows):
     return pd.DataFrame([{'Reference':x['reference'],'Date':x['date'],'Description':x['description'],'Amount ($)':x['cents']/100,'Source row':x['source_row']} for x in rows],columns=['Reference','Date','Description','Amount ($)','Source row'])
 
-def show_table(rows):st.dataframe(pd.DataFrame(rows),hide_index=True,use_container_width=True)
+def show_table(rows):
+    df=pd.DataFrame(rows)
+    if df.empty:
+        st.caption('No rows to display.');return
+    config={}
+    for c in df.columns:
+        if '($)' in c or 'USD' in c:
+            config[c]=st.column_config.NumberColumn(c,format='$ %.2f',width='medium')
+        elif c in ('Review action','Assumed support','Recommended next step','Description','Reviewer note'):
+            config[c]=st.column_config.TextColumn(c,width='large')
+        elif c in ('Reference','Status','Exception','Finding','Review'):
+            config[c]=st.column_config.TextColumn(c,width='medium')
+    st.dataframe(df,hide_index=True,width='stretch',column_config=config,height=min(500,38+35*len(df)))
 
-st.markdown('<div class="recon-hero"><div class="recon-kicker">RECONAI &nbsp; / &nbsp; PORTFOLIO EDITION 3.0</div><h1>Financial reconciliation workspace</h1><p>Match transactions. Investigate exceptions. Prepare review-ready workpapers.</p><span class="recon-pill">READ-ONLY &nbsp; • &nbsp; FICTIONAL DATA &nbsp; • &nbsp; HUMAN REVIEW</span></div>',unsafe_allow_html=True)
-with st.expander('New here? Explore the recruiter demo',expanded=False):
-    st.write('1. Choose the built-in case or a larger benchmark in the sidebar. 2. Run reconciliation. 3. Inspect an exception and save a review note. 4. Explore closing balances, ask a guided question and download an Excel report. 5. Visit Benchmark to see measured accuracy.')
-    st.caption('Python calculates the amounts. The live owner-only AI retrieves evidence and explains exceptions. The public assistant uses deterministic answers and a recorded AI example; it does not make paid requests.')
+st.markdown('<div class="recon-hero"><div class="recon-kicker">RECONAI &nbsp; / &nbsp; PORTFOLIO EDITION 4.0</div><h1>Bank reconciliation, made review-ready</h1><p>Compare bank and ledger records, investigate differences and export formula-driven Excel workpapers.</p><span class="recon-pill">READ-ONLY &nbsp; • &nbsp; FICTIONAL DATA &nbsp; • &nbsp; HUMAN REVIEW</span></div>',unsafe_allow_html=True)
+st.caption('Created by Emon Patwery · Independent accounting automation portfolio · AI-assisted development')
+with st.expander('Start here: a 60-second recruiter walkthrough',expanded=True):
+    st.markdown('**1. Overview:** see how $1,075 of net differences breaks down. **2. Review:** inspect R008 and its two bank records. **3. Closing balances:** see the illustrative workpaper and proposed entries. **4. AI assistant:** explore guided answers and recorded tool calls. **5. Validation & reports:** run the benchmarks and download an Excel workbook with working formulas.')
+    st.caption('Switch to the built-in fictional demo for this walkthrough. Python calculates exact cents; AI investigates verified evidence. Public features cost no API credits.')
+    st.markdown('[Source code & documentation](https://github.com/emonpatwery60/reconai-bank-reconciliation)')
 with st.sidebar:
-    st.header('ReconAI')
+    st.header('ReconAI · 4.0')
     mode=st.radio('Data source',['Built-in fictional demo','Synthetic benchmark','Upload fictional files'])
     size=st.selectbox('Reference groups',SIZES,format_func=lambda n:f'{n:,} groups') if mode=='Synthetic benchmark' else None
     seed=42
@@ -56,13 +72,13 @@ with st.sidebar:
         lcsv,bcsv,truth=fixture(size,seed)
     else:
         lcsv,bcsv,truth=SAMPLE_LEDGER,SAMPLE_BANK,None
-    st.download_button('Download ledger CSV',lcsv,'ledger.csv','text/csv',use_container_width=True)
-    st.download_button('Download bank CSV',bcsv,'bank.csv','text/csv',use_container_width=True)
+    st.download_button('Download ledger CSV',lcsv,'ledger.csv','text/csv',width='stretch')
+    st.download_button('Download bank CSV',bcsv,'bank.csv','text/csv',width='stretch')
     st.caption('Review tracking lasts for the current browser session only.')
 
 sample=mode=='Built-in fictional demo'
 if sample:
-    ledger,bank=read_csv(SAMPLE_LEDGER),read_csv(SAMPLE_BANK); sig='sample-v3'
+    ledger,bank=read_csv(SAMPLE_LEDGER),read_csv(SAMPLE_BANK); sig='sample-v4'
 elif size:
     ledger,bank=read_csv(lcsv),read_csv(bcsv); sig=f'benchmark-{size}-{seed}'
 else:
@@ -76,38 +92,45 @@ if st.session_state.get('signature')!=sig:
     st.session_state.update(signature=sig,result=None,reviews={},events=[])
     st.session_state.pop('ai_result',None)
     st.session_state.pop('chat_result',None)
-    if sample:st.session_state['result']=reconcile(ledger,bank)
-if st.button('Run reconciliation',type='primary',use_container_width=True):
     st.session_state['result']=reconcile(ledger,bank)
-    # Re-running identical records keeps review notes; changing records resets them.
+    # New inputs calculate automatically; review state is cleared only when inputs change.
+st.caption('Reconciliation runs automatically when the data source changes.')
 if st.session_state['result'] is None:
     with st.expander('Preview source files',expanded=True):
         a,b=st.columns(2);a.dataframe(source(ledger),hide_index=True);b.dataframe(source(bank),hide_index=True)
-    st.info('Select Run reconciliation to open the workspace.');st.stop()
+    st.info('Select or upload a data source to open the workspace.');st.stop()
 r=st.session_state['result']; groups=r['groups']; exceptions=[g for g in groups if g['status']!='Exact match']; reviews=st.session_state['reviews'];events=st.session_state['events']
 cols=st.columns(4)
 for c,(label,val) in zip(cols,[('Ledger movement',money(r['ledger_total_cents'])),('Bank movement',money(r['bank_total_cents'])),('Bank less ledger',money(r['difference_cents'])),('Exceptions',r['exceptions'])]):c.metric(label,val)
 st.caption(f"{r['matches']} exact matches out of {len(groups)} reference groups · {r['ledger_count']} ledger rows · {r['bank_count']} bank rows")
-page=st.radio('Workspace',['Overview','Transactions','Review workpaper','Closing balances','AI investigator','Benchmark','Reports'],horizontal=True,label_visibility='collapsed')
+pages=['Overview','Transactions','Review workpaper','Closing balances','AI investigator','Benchmark','Reports','About']
+page=st.radio('Workspace',pages,horizontal=True,label_visibility='visible')
 if page=='Overview':
     st.subheader('Reconciliation overview')
     a,b=st.columns([3,2]); df=pd.DataFrame(table_rows(r))
     if len(df):
         a.bar_chart(df['Status'].value_counts().rename_axis('Status').reset_index(name='Groups'),x='Status',y='Groups',horizontal=True,color='#277C84')
-    b.markdown('**Control check**');b.write(f"{money(r['ledger_total_cents'])} + ({money(r['difference_cents'])}) = {money(r['bank_total_cents'])}")
+    b.markdown('**Control check**')
+    delta=r['difference_cents'];operator='+' if delta>=0 else '−'
+    b.write(f"{money(r['ledger_total_cents'])} {operator} {money(abs(delta))} = {money(r['bank_total_cents'])}")
     b.success('Movement bridge balances.');b.caption('Arithmetic completeness does not mean exceptions have been resolved.')
+    b.metric('Gross absolute differences',money(sum(abs(g['difference_cents']) for g in exceptions)))
     b.metric('Marked reviewed',sum(v.get('status')=='Reviewed' for v in reviews.values()))
     st.subheader('Exceptions at a glance');show_table([{'Reference':g['reference'],'Exception':g['status'],'Difference ($)':g['difference_cents']/100,'Review':reviews.get(g['reference'],{}).get('status','Pending')} for g in exceptions])
 elif page=='Transactions':
-    st.subheader('Source transactions');a,b=st.columns(2);a.markdown('**General ledger**');a.dataframe(source(ledger),hide_index=True,use_container_width=True);b.markdown('**Bank statement**');b.dataframe(source(bank),hide_index=True,use_container_width=True)
-    st.subheader('Matching results');show_table(table_rows(r))
+    st.subheader('Source transactions');a,b=st.columns(2);a.markdown('**General ledger**');a.dataframe(source(ledger),hide_index=True,width='stretch');b.markdown('**Bank statement**');b.dataframe(source(bank),hide_index=True,width='stretch')
+    st.subheader('Matching results')
+    statuses=['All statuses']+sorted({g['status'] for g in groups}); chosen=st.selectbox('Filter by classification',statuses)
+    search=st.text_input('Find reference',placeholder='e.g. R008').strip().upper()
+    matching=[x for x in table_rows(r) if (chosen=='All statuses' or x['Status']==chosen) and search in x['Reference']]
+    st.caption(f'{len(matching):,} of {len(groups):,} groups shown');show_table(matching)
 elif page=='Review workpaper':
     st.subheader('Exception evidence and review')
     if not exceptions:st.info('No exceptions under this matching policy.')
     else:
         ref=st.selectbox('Select exception',[g['reference'] for g in exceptions]);g=next(g for g in exceptions if g['reference']==ref)
         st.markdown(f"**{g['status']} · {money(g['difference_cents'])} difference**")
-        a,b=st.columns(2);a.caption('Ledger evidence');a.dataframe(source(g['ledger_rows']),hide_index=True,use_container_width=True);b.caption('Bank evidence');b.dataframe(source(g['bank_rows']),hide_index=True,use_container_width=True)
+        a,b=st.columns(2);a.caption('Ledger evidence');a.dataframe(source(g['ledger_rows']),hide_index=True,width='stretch');b.caption('Bank evidence');b.dataframe(source(g['bank_rows']),hide_index=True,width='stretch')
         st.info(g['review_action']);current=reviews.get(ref,{});states=['Pending','Investigating','Reviewed']
         with st.form('review-'+sig+'-'+ref):
             status=st.selectbox('Review status',states,index=states.index(current.get('status','Pending')))
@@ -128,7 +151,7 @@ elif page=='Closing balances':
         show_table([{'Reference':ref,'Side':side,'Adjustment':desc,'Signed amount ($)':amount/100,'Assumed support':support} for ref,side,desc,amount,support in CASE])
         st.subheader('Proposed adjusting journal entries');show_table([{'Reference':ref,'Account':account,'Debit ($)':dr/100,'Credit ($)':cr/100} for ref,account,dr,cr in JOURNAL]);st.caption('Only book-side corrections require entries in this scenario. No journal entry is posted. Account classification depends on confirmed supporting documents.')
 elif page=='AI investigator':
-    st.subheader('AI exception investigator');st.write('The live agent calls read-only tools to retrieve reconciliation results and source evidence. It cannot alter records.')
+    st.subheader('Accounting assistant & AI evidence');st.write('The owner-only live agent calls read-only tools to retrieve reconciliation results and source evidence. It cannot alter records.')
     st.markdown('**Public assistant · Guided questions**')
     st.caption('Interactive rule-based answers from the current fictional dataset, not live AI. No API cost.')
     if sample or size:
@@ -146,7 +169,7 @@ elif page=='AI investigator':
     st.markdown('**Public demo · Evidence-based review**')
     st.caption('The following is deterministic guidance, not a new AI response. No API cost.')
     show_table([{'Reference':g['reference'],'Finding':g['status'],'Difference ($)':g['difference_cents']/100,'Recommended next step':g['review_action']} for g in exceptions])
-    with st.expander('Recorded AI demonstration · prior live run'):
+    with st.expander('Recorded AI demonstration · prior live run',expanded=True):
         st.caption('Selected findings and tool activity transcribed from the owner’s successful December 23, 2026 test. This is a replay, not a new API request.')
         st.markdown("**R005 — Amount mismatch**\n\nLedger: -$240.00; bank: -$250.00. Verified difference: -$10.00. The AI recommended comparing the invoice, remittance and bank detail.\n\n**R008 — Duplicate reference**\n\nLedger: $650.00; bank: $1,300.00. Two bank rows share the same reference and amount. The AI recommended checking whether the repeat was legitimate or a duplicate.")
         st.text('get_exception_summary\nget_transaction_evidence: R005\nget_transaction_evidence: R006\nget_transaction_evidence: R007\nget_transaction_evidence: R008\nget_transaction_evidence: R011')
@@ -159,7 +182,7 @@ elif page=='AI investigator':
         entered=st.text_input('Owner access code',type='password',key='owner_code_input')
         authorized=hmac.compare_digest(entered.encode(),code.encode())
         if authorized:
-            if st.button('Investigate exceptions with AI',type='primary',use_container_width=True):
+            if st.button('Investigate exceptions with AI',type='primary',width='stretch'):
                 allowed,reason=live_gate().reserve()
                 if not allowed:st.warning(reason)
                 else:
@@ -206,15 +229,38 @@ elif page=='Benchmark':
         metrics=st.session_state['benchmark_results']
         display=pd.DataFrame([{'Reference groups':x['groups'],'Injected':x['injected'],'Flagged':x['flagged'],'False positives':x['fp'],'Missed':x['fn'],'Classification accuracy (%)':100*x['accuracy'],'Precision (%)':100*x['precision'],'Recall (%)':100*x['recall'],'Median engine (ms)':round(x['median_ms'],3),'Ledger rows':x['ledger_rows'],'Bank rows':x['bank_rows'],'Bridge balances':x['bridge_ok']} for x in metrics])
         a,b,c=st.columns(3);last=metrics[-1];a.metric('Largest test',f"{last['groups']:,} groups");b.metric('Classification accuracy',f"{100*last['accuracy']:.1f}%");c.metric('Exceptions detected',f"{last['tp']}/{last['injected']}")
-        st.dataframe(display,hide_index=True,use_container_width=True)
+        st.dataframe(display,hide_index=True,width='stretch')
         st.bar_chart(display,x='Reference groups',y='Median engine (ms)',color='#277C84')
         st.download_button('Download measured benchmark results',display.to_csv(index=False),'ReconAI_benchmark.csv','text/csv')
         st.caption('Results apply only to these synthetic fixtures, not real-world bank data or AI accuracy. Server timing varies. No manual time-savings claim is made.')
     if size:
         st.download_button('Download fixture answer key',pd.DataFrame([{'Reference':k,'Expected status':v} for k,v in truth.items()]).to_csv(index=False),'ReconAI_ground_truth.csv','text/csv')
-else:
+    st.divider();st.subheader('Accounting edge-case validation')
+    st.write('Five hand-authored cases challenge the matching policy with repeated amounts, split receipts, offsetting differences, duplicate priority and cutoff/rounding issues. These validate conservative exception detection, not automatic fuzzy or split matching.')
+    if st.button('Run five edge-case tests'):
+        st.session_state['challenge_results']=run_challenges()
+    if 'challenge_results' in st.session_state:
+        tests=st.session_state['challenge_results'];total=sum(t['groups'] for t in tests);correct=sum(t['correct'] for t in tests)
+        a,b,c=st.columns(3);a.metric('Cases',len(tests));b.metric('Correct classifications',f'{correct}/{total}');c.metric('Missed exceptions',sum(t['fn'] for t in tests))
+        for t in tests:
+            with st.container(border=True):
+                st.markdown(f"**{t['case']}** — {t['correct']}/{t['groups']} correct")
+                st.caption(t['why']);st.write(f"Net difference: {money(round(t['net_difference']*100))} · Flagged: {t['flagged']} · Expected: {t['injected']} · Bridge: {'Pass' if t['bridge_ok'] else 'Fail'}")
+        st.download_button('Download edge-case results',pd.DataFrame(tests).to_csv(index=False),'ReconAI_edge_cases.csv','text/csv')
+elif page=='Reports':
     st.subheader('Export review-ready workpapers')
-    st.write('Excel workbook includes the transaction summary, matched and unmatched records, source evidence, review notes, session activity and (for the demo) an illustrative closing-balance workpaper and journal entries.')
-    st.download_button('Download Excel reconciliation report',export_extended(r,reviews,events,sample),'ReconAI_report.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',type='primary',use_container_width=True)
+    st.write('The Excel workbook contains real formulas for transaction amounts, reference counts, classifications, movement controls, closing balances and journal totals. Teal cells are calculated; source evidence and fictional assumptions are inputs.')
+    st.caption('Formulas cover the exported row ranges and reference universe. Re-export if rows or references are added or removed; review notes and guidance are snapshots.')
+    st.download_button('Download Excel reconciliation report',export_workbook(r,reviews,events,sample),'ReconAI_report.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',type='primary',width='stretch')
     st.caption('Download before closing your browser; review notes and session activity are not permanently stored.')
-st.divider();st.caption('ReconAI 3.0 · Independent AI-assisted educational portfolio project · Human review required')
+else:
+    st.subheader('About the project')
+    st.markdown('**Emon Patwery · University of Connecticut · Financial Management / Accounting**')
+    st.write('ReconAI is an independent accounting automation portfolio inspired by practical transaction reconciliation and spreadsheet workflows. It demonstrates how deterministic financial controls can be combined with an evidence-retrieving AI agent. The code was developed with AI assistance; the project is educational, not an employer system.')
+    st.markdown('**Architecture**')
+    st.code('CSV / Excel → validation → integer-cent matching → exception review → formula-driven Excel\n                                      ↘ read-only AI evidence tools → review memo',language=None)
+    st.markdown('**What it does not do**')
+    st.write('No bank connections, ledger writes, payment authorization, production audit opinion, identity verification, permanent activity log, fuzzy or split matching. Live AI is owner-only and restricted to the fixed fictional case.')
+    st.markdown('[GitHub source, test suite and documentation](https://github.com/emonpatwery60/reconai-bank-reconciliation)')
+    st.caption('No employer or customer records are included.')
+st.divider();st.caption('ReconAI 4.0 · Emon Patwery · Independent AI-assisted educational portfolio project · Human review required')
